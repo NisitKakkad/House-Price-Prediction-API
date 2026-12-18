@@ -1,0 +1,73 @@
+import joblib
+import pandas as pd
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
+
+app = FastAPI()
+
+model = joblib.load("/Users/nisht/My Projects/HousePredictionAPI/House-Price-Prediction-API/venv/house_model.joblib")
+features = joblib.load("/Users/nisht/My Projects/HousePredictionAPI/House-Price-Prediction-API/house_features.joblib")
+
+# Input Schema
+
+class HouseFeatures (BaseModel):
+    MedInc: float = Field(gt=0, description="Median income of neighbourhood")
+    HouseAge: float = Field(gt=0, description="Average age of the house")
+    AveRooms: float = Field(gt=0, description="Average number of rooms in the house")
+    AveBedrms: float = Field(gt=0, description="Average number of bedrooms in the house")
+    Population: float = Field(gt=0, description="Total Population of the neighbourhood")
+    AveOccup: float = Field(gt=0, description="Average Occupants of houses")
+    Latitude: float = Field(ge=32, le=42, description="Latitude")
+    Longitude: float = Field(ge=-125, le=-114, description="Longitude")
+
+# Home
+
+@app.get("/")
+
+def home():
+    return {
+        "message": "California House Prediction API",
+        "status": "Running",
+        "endpoint": "send POST request to /predict"
+    }
+
+@app.get("/health")
+
+def health():
+    return {
+        "Message": "Running",
+        "Model": "RandomForestRegressor",
+        "Features": features,
+        "AvgError": "$39000"
+    }
+
+@app.post("/predict")
+
+def predict(house: HouseFeatures):
+    try:
+        input_data = pd.DataFrame([{
+            "MedInc": house.MedInc,
+            "HouseAge": house.HouseAge,
+            "AveRooms": house.AveRooms,
+            "AveBedrms": house.AveBedrms,
+            "Population": house.Population,
+            "AveOccup": house.AveOccup ,
+            "Latitude": house.Latitude,
+            "Longitude": house.Longitude
+        }])
+
+        predicted = model.predict(input_data)[0]
+        price_usd = predicted * 100000
+
+        return {
+            "predicted_price": f"${price_usd:,.0f}",
+            "predicted_price_short": f"${predicted:,.2f} hundred thousands",
+            "confidence_range": f"${price_usd - 39000:,.0f} to ${price_usd + 39000}"
+        }
+
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"prediction failed: {str(e )}"
+        )

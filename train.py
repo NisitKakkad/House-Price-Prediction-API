@@ -34,5 +34,5 @@ print(f"R2 Score: {r2}")
 # Saving the model
 
 joblib.dump(model, "house_model.joblib")
-joblib.dump(list(X.columns), "house_features.joblib ")
+joblib.dump(list(X.columns), "house_features.joblib")
  
