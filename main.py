@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 app = FastAPI()
 
-model = joblib.load("/Users/nisht/My Projects/HousePredictionAPI/House-Price-Prediction-API/venv/house_model.joblib")
+model = joblib.load("/Users/nisht/My Projects/HousePredictionAPI/House-Price-Prediction-API/house_model.joblib")
 features = joblib.load("/Users/nisht/My Projects/HousePredictionAPI/House-Price-Prediction-API/house_features.joblib")
 
 # Input Schema
