@@ -1,6 +1,8 @@
 import joblib
+import io
 import pandas as pd
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, UploadFile ,File
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 app = FastAPI()
@@ -62,7 +64,7 @@ def predict(house: HouseFeatures):
         return {
             "predicted_price": f"${price_usd:,.0f}",
             "predicted_price_short": f"${predicted:,.2f} hundred thousands",
-            "confidence_range": f"${price_usd - 39000:,.0f} to ${price_usd + 39000}"
+            "confidence_range": f"${price_usd - 39000:,.0f} to ${price_usd + 39000:,.0f}"
         }
 
 
@@ -71,3 +73,60 @@ def predict(house: HouseFeatures):
             status_code=500,
             detail=f"prediction failed: {str(e )}"
         )
+
+@app.post("/file-predict")
+
+async def predictFile(file: UploadFile = File(...)):
+
+    if not file.filename.endswith(".csv"):
+        raise HTTPException(
+            status_code=400,
+            detail="Please upload a valid CSV file"
+        )
+
+    contents = await file.read()
+
+    df = pd.read_csv(io.BytesIO(contents))
+
+    required_columns = [
+        "MedInc","HouseAge", "AveRooms", "AveBedrms", "Population", "AveOccup", "Latitude", "Longitude"
+    ]
+
+    missing_columns = [
+        col for col in required_columns
+        if col not in df.columns
+    ]
+
+    if missing_columns:
+        raise HTTPException(
+            status_code=400,
+            detail=f"These columns are missing from your file {missing_columns}"
+        )
+
+    if len(df) == 0:
+        raise HTTPException(
+            status_code=400,
+            detail="The uploaded data file has no data rows"
+        )
+
+    try:
+        predicted = model.predict(df[required_columns])
+
+        df["predicted_price_usd"] = predicted * 100000
+        df["predicted_price_usd"] = df["predicted_price_usd"].apply(lambda x: f"${x:,.0f}")
+
+        output = df.to_csv(index=False)
+
+        return StreamingResponse(
+            io.StringIO(output),
+            media_type="text/csv",
+            headers={
+                "Content-Disposition":"attachment; filename=predictions.csv"
+            }
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Prediction failed {str(e)}"
+        )
+    
